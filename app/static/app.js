@@ -143,7 +143,7 @@ const S = {
 /* ------------------------------------------------------------------ style controls */
 const SECTIONS = [
   { title: 'Highlight', show: () => true, controls: [
-    { k: 'style', label: 'Style', t: 'select', opts: [['pill', 'Red rounded pill'], ['pop', 'Color pop'], ['popin', 'Word-by-word pop-in']] }] },
+    { k: 'style', label: 'Style', t: 'select', opts: [['pill', 'Red rounded pill'], ['pop', 'Color pop'], ['popin', 'Word-by-word pop-in'], ['karaoke', 'Karaoke pop-up']] }] },
   { title: 'Text', show: () => true, controls: [
     { k: 'font', label: 'Font', t: 'select', searchable: true, opts: [] },
     { k: 'font_size', label: 'Size', t: 'range', min: 40, max: 140, step: 1 },
@@ -167,7 +167,7 @@ const SECTIONS = [
     { k: 'border_radius', label: 'Corner radius', t: 'range', min: 0, max: 60, step: 1 },
     { k: 'pad_x', label: 'Padding X', t: 'range', min: 0, max: 60, step: 1 },
     { k: 'pad_y', label: 'Padding Y', t: 'range', min: 0, max: 40, step: 1 }] },
-  { title: 'Active word', show: () => S.style.style === 'pop', controls: [
+  { title: 'Active word', show: () => S.style.style === 'pop' || S.style.style === 'karaoke', controls: [
     { k: 'pop_color', label: 'Color', t: 'color' }] },
   { title: 'Pop animation', show: () => S.style.style === 'pill' || S.style.style === 'pop', controls: [
     { k: 'pop_scale', label: 'Pop scale', t: 'range', min: 1, max: 1.4, step: .01, fmt: v => Math.round(v * 100) + '%' },
@@ -468,6 +468,7 @@ function stopSampleLoop() {
   if (sampleTimer) {
     clearInterval(sampleTimer);
     sampleTimer = null;
+    applyKaraokeMotion(null);
     if (!S.job) refreshLivePreview(S.phrases.length ? S.selPhrase : -1, S.selWord, false, null);
   }
   setPlayLabels();
@@ -478,6 +479,7 @@ function startPlaybackLoop() {
   const tick = () => {
     if (!S.job || vid.paused || vid.ended) {
       playLoopId = null;
+      applyKaraokeMotion(null);
       setPlayLabels();
       return;
     }
@@ -512,6 +514,7 @@ function togglePlay() {
         S.selWord = (S.selWord + 1) % ph.words.length;
         sampleElapsed = 0;
       }
+      applyKaraokeMotion(S.selWord * 0.45 + sampleElapsed, ph.words.length * 0.45);
       const animT = quantizeAnimT(sampleElapsed);
       refreshLivePreview(
         S.phrases.length ? S.selPhrase : -1,
@@ -951,7 +954,41 @@ let ovlVer = 0, ovlController = null, ovlTargetKey = '', ovlActiveKey = '';
 let overlayRefreshTimer = null;
 const ovlCache = new Map();
 
+// Karaoke pop-up moves the whole phrase, so the preview animates the cached image instead of fetching frames.
+// Mirrors KARAOKE_ENTER / _karaoke_motion in subtitle_engine.py, which renders the export.
+const KARAOKE_ENTER = [[0, -.13], [.04, -.07], [.07, .05], [.09, .28], [.12, .22], [.15, .12], [.18, 0]];
+const KARAOKE_ENTER_DUR = .18, KARAOKE_EXIT_DUR = .12;
+
+function karaokeMotion(t, dur) {
+  if (t < KARAOKE_ENTER_DUR) {
+    const i = Math.max(1, KARAOKE_ENTER.findIndex(([time]) => t <= time));
+    const [ta, da] = KARAOKE_ENTER[i - 1], [tb, db] = KARAOKE_ENTER[i];
+    const u = (1 - Math.cos(Math.PI * (t - ta) / (tb - ta))) / 2;
+    return { dy: da + (db - da) * u, scale: 1, blur: 0, alpha: 1 };
+  }
+  const p = dur < KARAOKE_ENTER_DUR + KARAOKE_EXIT_DUR ? 0
+    : Math.max(0, Math.min(1, 1 + (t - dur) / KARAOKE_EXIT_DUR));
+  return { dy: 0, scale: 1 - .3 * p * p, blur: .11 * p, alpha: 1 - .88 * p };
+}
+
+function applyKaraokeMotion(t, dur) {
+  const el = $('#ovl');
+  if (t === null || S.style.style !== 'karaoke') {
+    el.style.transform = el.style.filter = el.style.opacity = '';
+    return;
+  }
+  const m = karaokeMotion(t, dur);
+  const box = el.parentElement; // the overlay itself measures 0 while hidden between phrases
+  const px = Math.min(box.clientWidth / 1080, box.clientHeight / 1920); // displayed px per subtitle px
+  const font = S.style.font_size * px;
+  el.style.transformOrigin = `50% ${box.clientHeight / 2 + (S.style.y_pos - .5) * 1920 * px}px`;
+  el.style.transform = `translateY(${m.dy * font}px) scale(${m.scale})`;
+  el.style.filter = m.blur ? `blur(${m.blur * font / m.scale}px)` : '';
+  el.style.opacity = m.alpha;
+}
+
 function quantizeAnimT(elapsed) {
+  if (S.style.style === 'karaoke') return null;
   const duration = Number(S.style.pop_duration || 0);
   if (!Number.isFinite(elapsed) || elapsed < 0 || elapsed >= duration || duration <= 0) return null;
   return Math.round(elapsed * 30) / 30;
@@ -1125,6 +1162,10 @@ function syncSubtitleToTime(t, playing) {
   S.selPhrase = hit.pi;
   S.selWord = hit.wi;
   updateActiveTranscriptMarks(hit.pi, hit.wi);
+
+  const ws = S.phrases[hit.pi].words;
+  const end = Math.min(ws[ws.length - 1].end + HOLD_SEC, S.phrases[hit.pi + 1]?.words[0].start ?? Infinity);
+  applyKaraokeMotion(playing ? t - ws[0].start : null, end - ws[0].start);
 
   const animT = playing ? quantizeAnimT(t - S.phrases[hit.pi].words[hit.wi].start) : null;
   const key = overlayStateKey(hit.pi, hit.wi, ovlVer, animT);

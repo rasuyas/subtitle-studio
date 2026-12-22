@@ -2,11 +2,15 @@
 
 ## Unreleased
 
+### Added
+- Karaoke pop-up highlight style: each phrase drops in with a bounce, the spoken word changes color, and the phrase shrinks and fades out.
+
 ### Changed
 - The interface now uses the same visual language as the Premiere plugin suite: neutral greys, blue accent, pill controls, switches and compact cards.
 
 ### Fixed
 - Opening the font list no longer scrolls the settings sidebar sideways.
+- Windows: the running app now groups with its pinned taskbar icon. Run `Create Desktop Shortcut.bat` again, then unpin and re-pin the app.
 
 ## 0.5.0 - 2026-11-28
 

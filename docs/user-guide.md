@@ -23,6 +23,8 @@ automatic breaks at punctuation and pauses. Highlight styles include:
 - **Red rounded pill:** a rounded box follows the spoken word.
 - **Color pop:** the spoken word changes color and scales up.
 - **Word-by-word pop-in:** words appear as they are spoken.
+- **Karaoke pop-up:** the whole phrase drops in with a bounce, the spoken word changes
+  color, and the phrase shrinks, blurs and fades out.
 
 You can customize fonts, size, capitalization, vertical position, text and outline
 colors, shadows, highlight color, corner radius, padding, and related style

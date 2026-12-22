@@ -4,6 +4,7 @@ from __future__ import annotations
 import functools
 import hashlib
 import logging
+import math
 import os
 from pathlib import Path
 import re
@@ -30,7 +31,7 @@ LEGACY_FONT_NAMES = {
 }
 
 DEFAULT_STYLE = {
-    "style": "pill",            # pill | pop | popin
+    "style": "pill",            # pill | pop | popin | karaoke
     "font": "Montserrat ExtraBold",
     "font_size": 84,
     "line_spacing": 1.0,
@@ -48,6 +49,11 @@ DEFAULT_STYLE = {
     "pop_color": "#FFE600", "pop_scale": 1.15,
     "pop_duration": 0.14,       # seconds for the zoom-in/settle pop animation
 }
+
+# Karaoke pop-up, ported from KaraokeCaptions: (seconds, vertical offset in font sizes).
+# Mirrored by karaokeMotion() in static/app.js for the live preview.
+KARAOKE_ENTER = [(0.00, -0.13), (0.04, -0.07), (0.07, 0.05), (0.09, 0.28), (0.12, 0.22), (0.15, 0.12), (0.18, 0.0)]
+KARAOKE_ENTER_DUR, KARAOKE_EXIT_DUR = 0.18, 0.12
 
 
 # --------------------------------------------------------------------------- fonts
@@ -254,6 +260,41 @@ def _pop_factor(anim_t: float | None, duration: float, peak: float, rest: float 
     return peak + (rest - peak) * eased
 
 
+def _karaoke_motion(anim_t: float | None) -> tuple[float, float, float, float]:
+    """Return (dy, scale, blur, alpha); dy and blur are in font sizes.
+    anim_t >= 0 is time since the phrase appeared, anim_t < 0 is time until it ends.
+    """
+    if anim_t is None or anim_t >= KARAOKE_ENTER_DUR:
+        return 0.0, 1.0, 0.0, 1.0
+    if anim_t < 0:
+        p = max(0.0, 1.0 + anim_t / KARAOKE_EXIT_DUR)
+        return 0.0, 1.0 - 0.30 * p * p, 0.11 * p, 1.0 - 0.88 * p
+    for (ta, da), (tb, db) in zip(KARAOKE_ENTER, KARAOKE_ENTER[1:]):
+        if anim_t <= tb:
+            u = (1.0 - math.cos(math.pi * (anim_t - ta) / (tb - ta))) / 2.0
+            return da + (db - da) * u, 1.0, 0.0, 1.0
+
+
+def _karaoke_events(pi, wi, w0, w1, start, end, dt):
+    """Split one word into animated steps at the phrase's entrance/exit and a static hold between."""
+    enter_end = start + KARAOKE_ENTER_DUR
+    # phrases too short for both keep the entrance and cut out
+    exit_start = end - KARAOKE_EXIT_DUR if end - start >= KARAOKE_ENTER_DUR + KARAOKE_EXIT_DUR else end
+    events, t = [], w0
+    while t < w1 - 1e-5:
+        if t < enter_end - 1e-5:
+            t1 = min(w1, enter_end, t + dt)
+            anim_t = (t + t1) / 2 - start
+        elif t < exit_start - 1e-5:
+            t1, anim_t = min(w1, exit_start), None
+        else:
+            t1 = min(w1, t + dt)
+            anim_t = (t + t1) / 2 - end
+        events.append(((pi, wi, anim_t), t, t1))
+        t = t1
+    return events
+
+
 def build_timeline(phrases: list[dict], total: float, fps: float = 30.0,
                    hold: float = 0.2, style: dict | None = None):
     """Return [(key, t0, t1)] covering [0, total].
@@ -273,7 +314,9 @@ def build_timeline(phrases: list[dict], total: float, fps: float = 30.0,
             w1 = ws[wi + 1]["start"] if wi + 1 < len(ws) else min(w["end"] + hold, nxt)
             if w1 <= w0:
                 continue
-            if pop_dur > 0:
+            if st["style"] == "karaoke":
+                events += _karaoke_events(pi, wi, w0, w1, ws[0]["start"], min(ws[-1]["end"] + hold, nxt), dt)
+            elif pop_dur > 0:
                 anim_end = min(w1, w0 + pop_dur)
                 t = w0
                 while t < anim_end - 1e-5:
@@ -381,6 +424,8 @@ def render_state(words: list[dict], active: int | None, style: dict | None = Non
                 wd2 = f.getlength(texts[idx])
                 bx = x - (wd2 - wd) / 2
                 by = baseline
+            if is_active and st["style"] == "karaoke":
+                fill = _rgb(st["pop_color"])
             if is_active and is_pill:
                 px, py = st["pad_x"], st["pad_y"]
                 bottom = baseline + py + (0 if st["uppercase"] else size * 0.2)
@@ -414,6 +459,17 @@ def render_state(words: list[dict], active: int | None, style: dict | None = Non
     out = Image.new("RGBA", (canvas_w, lh), (0, 0, 0, 0))
     for layer in (shadow, box_layer, text_layer):
         out = Image.alpha_composite(out, layer)
+    if st["style"] == "karaoke" and anim_t is not None:
+        dy, zoom, blur, alpha = _karaoke_motion(anim_t)
+        cy = top + block_h / 2  # zoom around the text block's center
+        if zoom != 1.0:
+            out = out.resize((round(canvas_w * zoom), round(lh * zoom)), Image.BICUBIC)
+        if blur > 0:
+            out = out.convert("RGBa").filter(ImageFilter.GaussianBlur(blur * size)).convert("RGBA")
+        if alpha < 1.0:
+            out.putalpha(out.getchannel("A").point(lambda v: int(v * alpha)))
+        img.paste(out, (round((canvas_w - out.width) / 2), round(cy + (oy - cy) * zoom + dy * size)))
+        return img
     img.alpha_composite(out, (0, oy))
     return img
 
