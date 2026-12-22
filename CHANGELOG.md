@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+- The interface now uses the same visual language as the Premiere plugin suite: neutral greys, blue accent, pill controls, switches and compact cards.
+
+### Fixed
+- Opening the font list no longer scrolls the settings sidebar sideways.
+
 ## 0.5.0 - 2026-11-28
 
 ### Added

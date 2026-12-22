@@ -376,9 +376,9 @@ const STAGE = { download: 'Downloading', transcribe: 'Transcribing', render: 'Re
 function setStatus(stage, pct, msg, state = 'running') {
   $('#stLabel').textContent = STAGE[stage] || 'Status';
   $('#stBar').style.transform = `scaleX(${Math.min(1, Math.max(0, pct))})`;
-  $('#stBar').style.background = state === 'error' ? 'var(--danger)' : 'var(--accent)';
+  $('#stBar').style.background = state === 'error' ? 'var(--err)' : '';
   $('#stMsg').textContent = msg;
-  $('#stMsg').style.color = state === 'error' ? 'var(--danger)' : '';
+  $('#stMsg').style.color = state === 'error' ? 'var(--err)' : '';
 }
 
 function updateRenderButton(busy = false) {
@@ -640,7 +640,7 @@ drop.addEventListener('click', async e => {
   const path = await d.pick_media_file();
   if (path) openLocalPath(path);
 });
-['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor = 'var(--accent)'; }));
+['dragover', 'dragenter'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor = 'var(--blue)'; }));
 ['dragleave', 'drop'].forEach(ev => drop.addEventListener(ev, e => { e.preventDefault(); drop.style.borderColor = ''; }));
 drop.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) upload(f); });
 

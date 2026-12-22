@@ -468,7 +468,7 @@ def main():
         "Subtitle Studio",
         url=f"http://127.0.0.1:{port}/",
         js_api=api,
-        background_color="#0f1114",
+        background_color="#222222",
         text_select=True,
         **window_options,
     )

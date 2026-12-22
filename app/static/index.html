@@ -8,10 +8,10 @@
 <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body class="bg-ink text-fg min-h-screen">
-<header class="app-header flex items-center justify-between px-5 py-3 border-b border-line">
+<header class="app-header flex items-center justify-between px-3 py-2 border-b border-line">
   <div class="flex items-center gap-3">
     <img class="app-icon" src="/static/icon.png" alt="">
-    <h1 class="text-[15px] font-semibold">Subtitle Studio</h1>
+    <h1 class="font-semibold">Subtitle Studio</h1>
     <span id="appVersion" class="text-xs text-mute"></span>
   </div>
   <div class="app-header-actions flex items-center gap-3">
@@ -35,9 +35,9 @@
   </div>
 </header>
 
-<main class="app-layout grid gap-4 p-4">
+<main class="app-layout grid gap-2 p-2">
   <!-- LEFT -->
-  <section class="source-sidebar flex flex-col gap-4">
+  <section class="source-sidebar flex flex-col gap-2">
     <div class="panel">
       <h2>Source</h2>
       <div class="seg grid-cols-2 mb-3" id="srcTabs">
@@ -87,8 +87,8 @@
   </section>
 
   <!-- CENTER -->
-  <section class="workspace flex flex-col gap-4 min-w-0">
-    <div class="preview-pair grid gap-4">
+  <section class="workspace flex flex-col gap-2 min-w-0">
+    <div class="preview-pair grid gap-2">
       <div class="panel" id="cropPanel">
         <div class="flex items-center justify-between mb-2">
           <h2 class="!mb-0">Video preview</h2>
@@ -167,7 +167,7 @@
   </section>
 
   <!-- RIGHT -->
-  <section class="settings-sidebar flex flex-col gap-4">
+  <section class="settings-sidebar flex flex-col gap-2">
     <div class="panel hidden" id="framingPanel">
       <h2>Layout</h2>
       <div class="seg grid-cols-2" id="layouts">
