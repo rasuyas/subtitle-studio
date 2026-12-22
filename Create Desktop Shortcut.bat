@@ -23,8 +23,15 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command ^
   "  $s.Description = 'Subtitle Studio - GPU-accelerated subtitle and 9:16 layout studio'; " ^
   "  $s.Save(); " ^
   "  Write-Host ('Created shortcut: ' + $lnk) " ^
-  "}"
+  "}; " ^
+  "& (Join-Path $root 'app\set_shortcut_app_id.ps1') $targets"
+if errorlevel 1 (
+  echo Could not finish setting up the shortcuts. See the error above.
+  pause
+  exit /b 1
+)
 
 echo.
 echo Done! You can now launch Subtitle Studio from your Desktop or Start Menu.
+echo Already pinned to the taskbar? Unpin it, then pin it again from the Start Menu.
 pause
